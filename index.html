@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>batutti · made for musicians</title>
+  <meta name="description" content="batutti adds measure numbers and cues to orchestra parts, checks every part against the others, and soon lets you see the whole orchestra from your own part.">
+  <meta property="og:title" content="batutti · made for musicians">
+  <meta property="og:description" content="Measure numbers and cues for your parts, and soon the whole orchestra from your own part.">
+  <meta property="og:url" content="https://batutti.com/">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="img/cat.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    // pick the saved theme before the page draws, so it never flashes
+    (function () {
+      var saved = localStorage.getItem("batutti-theme");
+      var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
+    })();
+  </script>
+  <style>
+    /* batutti's colors: calm blue on cream, reversed in dark mode */
+    :root {
+      --bg: #fcfaf5; --field: #ffffff; --line: #e8e2d6;
+      --ink: #1b2b4b; --muted: #5d6779; --faint: #a2a9b6;
+      --accent: #2f5fb3; --accent-ink: #ffffff; --accent-soft: #e9eef8;
+      --mint: #e4f3ea; --mint-ink: #22714f;
+      --paper: #ffffff;
+      color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --bg: #14213d; --field: #1b2a4b; --line: #2b3b5e;
+      --ink: #f6f1e6; --muted: #b3bccb; --faint: #6f7d98;
+      --accent: #a9c6ff; --accent-ink: #14213d; --accent-soft: #22335a;
+      --mint: #183b33; --mint-ink: #8fdcb6;
+      --paper: #ffffff;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 17px; line-height: 1.6;
+      transition: background-color .3s, color .3s;
+    }
+    a { color: var(--accent); }
+    .page { max-width: 980px; margin: 0 auto; padding: 24px 28px 40px; }
+
+    /* header */
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+             padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+    .wordmark { display: inline-flex; align-items: center; gap: 4px; color: var(--ink);
+                font-size: 32px; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
+    .wordmark img { width: 52px; height: 52px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .theme { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line);
+             background: var(--field); color: var(--ink); font-size: 18px; cursor: pointer; }
+
+    .button { display: inline-block; border: 0; border-radius: 999px; cursor: pointer;
+              background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700;
+              padding: 10px 22px; text-decoration: none; }
+    .button:hover { filter: brightness(1.08); }
+
+    /* hero */
+    .hero { padding: 56px 0 40px; }
+    .hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.12; letter-spacing: -0.02em;
+               margin: 0 0 18px; max-width: 16em; }
+    .hero p { font-size: 20px; color: var(--muted); max-width: 34em; margin: 0 0 28px; }
+
+    /* features */
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 8px 0 56px; }
+    .card { background: var(--field); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+    .card h2 { font-size: 20px; margin: 0 0 8px; }
+    .card p { margin: 0; color: var(--muted); font-size: 16px; }
+    .soon { display: inline-block; font-size: 13px; font-weight: 700; border-radius: 999px;
+            padding: 2px 10px; margin-left: 6px; vertical-align: 2px;
+            background: var(--accent-soft); color: var(--accent); }
+
+    /* bar view */
+    .barview { display: grid; grid-template-columns: 1fr 2fr; gap: 36px; align-items: center;
+               margin-bottom: 56px; }
+    .barview h2 { font-size: 28px; line-height: 1.2; margin: 0 0 12px; }
+    .barview p { color: var(--muted); margin: 0 0 12px; }
+    .score { margin: 0; background: var(--paper); color: #1b2b4b; border-radius: 18px; padding: 18px 18px 12px;
+             box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(20, 33, 61, .12); }
+    .row { display: grid; grid-template-columns: 84px 1fr; align-items: center;
+           border-bottom: 1px solid #ece6da; }
+    .row:last-of-type { border-bottom: 0; }
+    .row span { font-size: 13px; font-weight: 700; color: #5d6779; }
+    .row img { display: block; height: auto; }
+    .score figcaption { font-size: 13px; color: #5d6779; margin-top: 10px; }
+
+    /* proof */
+    .proof { background: var(--mint); color: var(--mint-ink); border-radius: 18px;
+             padding: 20px 24px; margin-bottom: 56px; font-size: 18px; }
+    .proof strong { font-weight: 800; }
+
+    /* waitlist */
+    .waitlist { background: var(--field); border: 1px solid var(--line); border-radius: 22px;
+                padding: 32px; max-width: 640px; margin: 0 auto 48px; }
+    .waitlist h2 { font-size: 28px; margin: 0 0 6px; }
+    .waitlist > p { color: var(--muted); margin: 0 0 22px; }
+    label { display: block; font-weight: 700; font-size: 15px; margin: 0 0 6px; }
+    .optional { font-weight: 400; color: var(--faint); }
+    input, select, textarea {
+      width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; margin-bottom: 16px;
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    textarea { min-height: 92px; resize: vertical; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .fine { font-size: 14px; color: var(--muted); margin: 14px 0 0; }
+    .thanks { display: none; font-size: 18px; }
+    .waitlist.done form { display: none; }
+    .waitlist.done .thanks { display: block; }
+
+    footer { border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted);
+             font-size: 15px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+    /* iPad portrait and phones */
+    @media (max-width: 860px) {
+      .cards { grid-template-columns: 1fr; }
+      .barview { grid-template-columns: 1fr; gap: 20px; }
+    }
+    @media (max-width: 520px) {
+      .page { padding: 16px 18px 32px; }
+      .wordmark { font-size: 26px; }
+      .wordmark img { width: 42px; height: 42px; }
+      .header-right .button { padding: 8px 14px; font-size: 15px; }
+      .hero { padding: 36px 0 28px; }
+      .hero p { font-size: 18px; }
+      .pair { grid-template-columns: 1fr; gap: 0; }
+      .waitlist { padding: 22px; }
+      .row { grid-template-columns: 70px 1fr; }
+      .row span { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <a class="wordmark" href="/"><img src="img/cat.svg" alt="">batutti</a>
+      <div class="header-right">
+        <button class="theme" id="theme" type="button" aria-label="switch light or dark">☾</button>
+        <a class="button" href="#waitlist">join the waitlist</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <h1>measure numbers, cues, and the whole orchestra, from your own part.</h1>
+      <p>
+        batutti reads your orchestra's parts and numbers every bar, checks each part
+        against the others, and adds cues before long rests. It's made by a musician,
+        for the people who prepare parts and the people who play from them.
+      </p>
+      <a class="button" href="#waitlist">join the waitlist</a>
+    </section>
+
+    <section class="cards">
+      <div class="card">
+        <h2>measure numbers that agree</h2>
+        <p>
+          Every bar gets its number, and every part is checked against the rest of the set.
+          When batutti isn't sure, it asks you instead of guessing.
+        </p>
+      </div>
+      <div class="card">
+        <h2>cues before you come in</h2>
+        <p>
+          After a long rest, batutti prints a few bars of what another part is playing,
+          so you know when your entrance is coming.
+        </p>
+      </div>
+      <div class="card">
+        <h2>see the whole orchestra <span class="soon">coming soon</span></h2>
+        <p>
+          Tap any bar in your part on your iPad and see the same bar in everyone
+          else's part, so you know who has the melody.
+        </p>
+      </div>
+    </section>
+
+    <section class="barview">
+      <div>
+        <h2>who's playing with me?</h2>
+        <p>
+          Here's bar 40 of the third movement of Sibelius's Karelia Suite, seen from the
+          cello part. batutti lines up the same bar in every part, and can hide everyone
+          who's resting.
+        </p>
+        <p>
+          It works from the parts your orchestra already plays from, so there's nothing
+          to re-engrave or buy.
+        </p>
+      </div>
+      <figure class="score" aria-label="bar 40 lined up across eight parts">
+        <div class="row"><span>Clarinet 1</span><img src="img/bar-clarinet-1.png" alt="Clarinet 1, bar 40" style="width: 82.9%"></div>
+        <div class="row"><span>Clarinet 2</span><img src="img/bar-clarinet-2.png" alt="Clarinet 2, bar 40" style="width: 88.8%"></div>
+        <div class="row"><span>Trumpet 1</span><img src="img/bar-trumpet-1.png" alt="Trumpet 1, bar 40" style="width: 93.6%"></div>
+        <div class="row"><span>Trumpet 2</span><img src="img/bar-trumpet-2.png" alt="Trumpet 2, bar 40" style="width: 92.3%"></div>
+        <div class="row"><span>Trumpet 3</span><img src="img/bar-trumpet-3.png" alt="Trumpet 3, bar 40" style="width: 86.3%"></div>
+        <div class="row"><span>Timpani</span><img src="img/bar-timpani.png" alt="Timpani, bar 40" style="width: 69.5%"></div>
+        <div class="row"><span>Cello</span><img src="img/bar-cello.png" alt="Cello, bar 40" style="width: 100%"></div>
+        <div class="row"><span>Bass</span><img src="img/bar-bass.png" alt="Bass, bar 40" style="width: 74.3%"></div>
+        <figcaption>Karelia Suite, III, bar 40, with one bar either side. Only the parts that are playing are shown.</figcaption>
+      </figure>
+    </section>
+
+    <section class="proof">
+      <strong>Tested on all 29 parts of the Karelia Suite:</strong>
+      every one of its 916 lines of music got the right measure number.
+    </section>
+
+    <section class="waitlist" id="waitlist">
+      <h2>join the waitlist</h2>
+      <p>batutti is opening to a small group of musicians first. Tell me a little about you.</p>
+      <form id="form">
+        <label for="email">email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <div class="pair">
+          <div>
+            <label for="instrument">instrument</label>
+            <input id="instrument" name="instrument" placeholder="e.g. viola">
+          </div>
+          <div>
+            <label for="role">I'm a…</label>
+            <select id="role" name="role">
+              <option>player</option>
+              <option>librarian</option>
+              <option>conductor</option>
+              <option>teacher</option>
+              <option>something else</option>
+            </select>
+          </div>
+        </div>
+        <label for="ensemble">ensemble <span class="optional">(optional)</span></label>
+        <input id="ensemble" name="ensemble" placeholder="e.g. a community orchestra, a school band">
+        <label for="wish">what would help you most? <span class="optional">(optional)</span></label>
+        <textarea id="wish" name="wish"></textarea>
+        <button class="button" type="submit">join the waitlist</button>
+        <p class="fine">
+          I'll only use your email to tell you when batutti is ready, and maybe to ask
+          how it could help. No ads, and I won't share it.
+        </p>
+      </form>
+      <p class="thanks" id="thanks">Thank you! You're on the list, and I'll be in touch.</p>
+    </section>
+
+    <footer>
+      <span>batutti · made for musicians</span>
+      <a href="mailto:michelle@batutti.com">michelle@batutti.com</a>
+    </footer>
+  </div>
+
+  <script>
+    // Where sign-ups go: a Formspree or Tally form URL. Empty means email instead.
+    const FORM_ENDPOINT = "";
+    const CONTACT = "michelle@batutti.com";
+
+    const root = document.documentElement;
+    const toggle = document.getElementById("theme");
+    function showTheme() { toggle.textContent = root.dataset.theme === "dark" ? "☀" : "☾"; }
+    toggle.addEventListener("click", () => {
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("batutti-theme", root.dataset.theme);
+      showTheme();
+    });
+    showTheme();
+
+    const form = document.getElementById("form");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      if (!FORM_ENDPOINT) {
+        // no form service yet: open an email with the answers filled in
+        const lines = [...data].map(([key, value]) => `${key}: ${value}`);
+        location.href = `mailto:${CONTACT}?subject=${encodeURIComponent("batutti waitlist")}`
+          + `&body=${encodeURIComponent(lines.join("\n"))}`;
+        return;
+      }
+      const sent = await fetch(FORM_ENDPOINT, {
+        method: "POST", body: data, headers: { Accept: "application/json" },
+      }).then((r) => r.ok, () => false);
+      if (sent) {
+        form.parentElement.classList.add("done");
+      } else {
+        alert(`Sorry, that didn't go through. You can email ${CONTACT} instead.`);
+      }
+    });
+  </script>
+</body>
+</html>
